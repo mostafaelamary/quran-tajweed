@@ -1,32 +1,95 @@
 package com.mostafaelamary.qurantajweed.ui.about
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/** حساب التواصل الذي يظهر في تذييل شاشة «عن التطبيق». */
+const val TELEGRAM_HANDLE = "@SaSa_C7"
+const val TELEGRAM_URL = "https://t.me/SaSa_C7"
+
+@Composable
+fun AboutScreen(
+    onBack: () -> Unit,
+    viewModel: AboutViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // يُفتح في المتصفح أو تطبيق تيليجرام، وليس داخل التطبيق.
+    val openExternally: (String) -> Unit = { url ->
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (ignored: ActivityNotFoundException) {
+            // لا يوجد تطبيق قادر على فتح الرابط
+        }
+    }
+
+    AboutContent(
+        updateState = state,
+        onBack = onBack,
+        onCheckForUpdates = viewModel::checkForUpdates,
+        onDownloadUpdate = {
+            val url = state.apkUrl ?: state.releaseUrl
+            if (url != null) openExternally(url)
+        },
+        onOpenTelegram = { openExternally(TELEGRAM_URL) },
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutContent(
+    updateState: UpdateUiState,
+    onBack: () -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onOpenTelegram: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -81,7 +144,7 @@ fun AboutScreen(onBack: () -> Unit) {
             AboutCard(title = "التلاوات الصوتية") {
                 Text(
                     text = "تُبثّ التلاوات من مكتبة EveryAyah (everyayah.com) بصيغة آية لكل ملف. " +
-                        "القرّاء المتاحون في هذه المرحلة: مشاري راشد العفاسي، محمود خليل الحصري، " +
+                        "القرّاء المتاحون: مشاري راشد العفاسي، محمود خليل الحصري، " +
                         "عبد الباسط عبد الصمد، عبد الرحمن السديس، ماهر المعيقلي، محمد صديق المنشاوي، " +
                         "سعود الشريم، محمد أيوب.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -106,19 +169,96 @@ fun AboutScreen(onBack: () -> Unit) {
             AboutCard(title = "الخصوصية") {
                 Text(
                     text = "لا يجمع التطبيق أي بيانات ولا يرسل شيئاً عن استخدامك. " +
-                        "النص القرآني والبحث يعملان على الجهاز. الاتصال بالشبكة يُستخدم فقط " +
-                        "لبثّ التلاوة من EveryAyah. وفي المراحل القادمة ستبقى التسجيلات الصوتية " +
-                        "على الجهاز ولا تُرسل إلى أي خادم.",
+                        "النص القرآني والبحث والحفظ كلها على الجهاز. الاتصال بالشبكة يُستخدم " +
+                        "لبثّ التلاوة من EveryAyah وللتحقق من التحديثات فقط. " +
+                        "وفي المراحل القادمة ستبقى التسجيلات الصوتية على الجهاز ولا تُرسل إلى أي خادم.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
 
-            AboutCard(title = "المرحلة الحالية") {
+            AboutCard(title = "التحديثات") {
                 Text(
-                    text = "المرحلة ١: المصحف العثماني كاملاً بلا إنترنت، فهرس السور والأجزاء، " +
-                        "البحث في الآيات، تشغيل عدة قرّاء مع تكرار الآية وتحديد مقطع وسرعة تشغيل " +
-                        "وتمييز الآية الجارية، والوضع الليلي والتحكم في حجم الخط.",
+                    text = "الإصدار المثبَّت: ${updateState.currentVersion}",
                     style = MaterialTheme.typography.bodyMedium,
+                )
+                when {
+                    updateState.checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("جارٍ التحقق…", style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    updateState.error != null -> Text(
+                        text = updateState.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+
+                    updateState.hasUpdate -> {
+                        Text(
+                            text = "يتوفر إصدار أحدث: ${updateState.latestVersion}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Button(onClick = onDownloadUpdate) {
+                            Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("تنزيل التحديث")
+                        }
+                    }
+
+                    updateState.latestVersion != null -> Text(
+                        text = "أنت على أحدث إصدار.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(onClick = onCheckForUpdates, enabled = !updateState.checking) {
+                    Text("التحقق من التحديثات")
+                }
+            }
+
+            AboutCard(title = "المراحل") {
+                Text(
+                    text = "المرحلة 1: المصحف العثماني كاملاً بلا إنترنت، فهرس السور والأجزاء، " +
+                        "البحث في الآيات، تشغيل عدة قرّاء مع تكرار الآية وتحديد مقطع وسرعة تشغيل، " +
+                        "والوضع الليلي وحجم الخط.\n" +
+                        "المرحلة 2: خطة حفظ يومية، مراجعة بالتكرار المتباعد (SM-2)، إحصائيات، " +
+                        "وتذكير يومي.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // تذييل الصفحة: التواصل، يُفتح خارج التطبيق.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenTelegram)
+                    .padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Chat,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(
+                    text = "تواصل: ",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = TELEGRAM_HANDLE,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
