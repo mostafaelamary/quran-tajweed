@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 data class ReaderUiState(
     val surah: Surah? = null,
     val ayahs: List<Ayah> = emptyList(),
-    val basmala: String? = null,
     val loading: Boolean = true,
     val fontSizeSp: Int = UserSettings.DEFAULT_FONT_SIZE,
     val repeatPerAyah: Int = 1,
@@ -45,7 +44,6 @@ private data class Selection(val start: Int? = null, val end: Int? = null)
 
 private data class Meta(
     val surah: Surah?,
-    val basmala: String?,
     val selection: Selection,
 )
 
@@ -64,14 +62,13 @@ class ReaderViewModel @Inject constructor(
     private val initialAyah: Int = savedStateHandle.get<Int>(ARG_AYAH) ?: 0
 
     private val surahFlow = MutableStateFlow<Surah?>(null)
-    private val basmalaFlow = MutableStateFlow<String?>(null)
     private val selectionFlow = MutableStateFlow(Selection())
     private val settingsCache = MutableStateFlow(UserSettings())
 
     private var currentSpec: PlanSpec? = null
 
-    private val meta = combine(surahFlow, basmalaFlow, selectionFlow) { surah, basmala, selection ->
-        Meta(surah = surah, basmala = basmala, selection = selection)
+    private val meta = combine(surahFlow, selectionFlow) { surah, selection ->
+        Meta(surah = surah, selection = selection)
     }
 
     val state: StateFlow<ReaderUiState> = combine(
@@ -83,7 +80,6 @@ class ReaderViewModel @Inject constructor(
         ReaderUiState(
             surah = metaState.surah,
             ayahs = ayahs,
-            basmala = metaState.basmala,
             loading = ayahs.isEmpty(),
             fontSizeSp = settings.fontSizeSp,
             repeatPerAyah = settings.repeatPerAyah,
@@ -106,9 +102,6 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             seeder.seedIfNeeded()
             surahFlow.value = repository.surah(surahIndex)
-            if (surahIndex != 1 && surahIndex != 9) {
-                basmalaFlow.value = repository.ayah(1, 1)?.text
-            }
         }
     }
 

@@ -106,8 +106,16 @@ class QuranAssetsIntegrityTest {
             stripped.contains("\u0644\u0627 \u0625\u0644\u0647"),
         )
         assertTrue("علامات الضبط مفقودة", ayah.text.any { it.code in 0x064B..0x065F })
+        // نص تنزيل يضمّ البسملة في أول آية من كل سورة عدا التوبة، ويجب أن يبقى ذلك كما هو.
         val first = verses.first { it.surah == 2 && it.ayah == 1 }
-        assertEquals("\u0627\u0644\u0645", first.text)
+        val firstStripped = ArabicText.stripTashkeel(first.text)
+        assertTrue(firstStripped.startsWith("\u0628\u0633\u0645"))
+        assertTrue(firstStripped.endsWith("\u0627\u0644\u0645"))
+        val tawbah = verses.first { it.surah == 9 && it.ayah == 1 }
+        assertTrue(
+            "سورة التوبة لا تبدأ بالبسملة",
+            !ArabicText.stripTashkeel(tawbah.text).startsWith("\u0628\u0633\u0645"),
+        )
     }
 
     @Test

@@ -194,11 +194,6 @@ fun ReaderContent(
                     SelectionBanner(state = state, onClear = onClearSelection)
                 }
             }
-            if (state.basmala != null) {
-                item(key = "basmala") {
-                    BasmalaHeader(text = state.basmala)
-                }
-            }
             items(items = state.ayahs, key = { "${it.surah}:${it.ayah}" }) { ayah ->
                 AyahRow(
                     ayah = ayah,
@@ -246,21 +241,6 @@ private fun SelectionBanner(state: ReaderUiState, onClear: () -> Unit) {
                 Icon(Icons.Filled.Close, contentDescription = "إلغاء التحديد")
             }
         }
-    }
-}
-
-@Composable
-private fun BasmalaHeader(text: String) {
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = quranTextStyle(26),
-            color = MaterialTheme.colorScheme.primary,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
