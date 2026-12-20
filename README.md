@@ -7,6 +7,17 @@
 
 هذا المستودع يحتوي **المرحلة 1 فقط** كما طُلبت، ولم تبدأ المراحل ٢–٤ بانتظار الموافقة.
 
+## لقطات من التطبيق
+
+اللقطات التالية ليست تصاميم ولا صوراً توضيحية: هي **رسم فعلي لواجهات Compose** من كود التطبيق
+(عبر Robolectric برسوميات أصلية وRoborazzi على JVM)، والنص القرآني فيها مأخوذ من ملف تنزيل المضمَّن
+نفسه. لا يوجد محاكي أندرويد في بيئة البناء، لذلك لم تُلتقط من جهاز يعمل — التفاصيل في قسم
+«كيف تم التحقق من الواجهة».
+
+| قائمة السور | فهرس الأجزاء (الوضع الليلي) | شاشة القراءة |
+| --- | --- | --- |
+| ![قائمة السور](docs/screenshots/surah-list.png) | ![الأجزاء](docs/screenshots/juz-list-night.png) | ![القراءة](docs/screenshots/reader.png) |
+
 ## حالة المرحلة 1
 
 ### يعمل فعلياً
@@ -53,7 +64,8 @@ quran-tajweed/
 │       ├── playback/         QuranPlayer (ExoPlayer / Media3)
 │       ├── di/               وحدة Hilt
 │       └── ui/               theme، nav، surah، reader، search، settings، about، components
-└── app/src/test/             اختبارات وحدة للمنطق الأساسي
+├── app/src/test/             اختبارات وحدة + لقطات الشاشة
+└── docs/screenshots/         لقطات الواجهة
 ```
 
 المعمارية: **MVVM** — لكل شاشة `ViewModel` يُصدر `StateFlow<UiState>`، والشاشات نفسها دوال
@@ -100,10 +112,28 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 ./gradlew assembleDebug
 ```
 
-## الاختبارات
+## نتيجة البناء والاختبارات
 
-```bash
-./gradlew testDebugUnitTest
+نُفِّذ في Codespace (4 أنوية، 16 جيجابايت) على هذا المستودع:
+
+```
+$ ./gradlew clean testDebugUnitTest assembleDebug
+BUILD SUCCESSFUL in 2m 5s
+53 actionable tasks: 30 executed, 23 from cache
+
+$ ls -l app/build/outputs/apk/debug/app-debug.apk
+-rw-rw-rw- 1 codespace codespace 21038163 app-debug.apk
+
+package: name='com.mostafaelamary.qurantajweed' versionName='1.0.0-phase1'
+minSdkVersion:'26' targetSdkVersion:'35' compileSdkVersion='35'
+```
+
+الاختبارات: **٤٤ اختباراً (٤١ اختبار وحدة + ٣ اختبارات لقطات شاشة)، ٠ فشل، ٠ خطأ**.
+
+```
+$ ./gradlew testDebugUnitTest
+BUILD SUCCESSFUL
+tests=44 failures=0 errors=0
 ```
 
 تقرير HTML: `app/build/reports/tests/testDebugUnitTest/index.html`.
@@ -111,6 +141,24 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 تغطي الاختبارات: تطبيع النص العربي للبحث، الأرقام العربية، مفاتيح الآيات، تنسيق المدة،
 بناء خطة التشغيل (المقطع والتكرار والقصّ)، قراءة ملفات تنزيل والبيانات الوصفية، حساب الجزء والصفحة،
 روابط EveryAyah، وبصمة SHA-256 لملفي المصحف للتأكد من عدم تغيّر حرف واحد من النص.
+
+## كيف تم التحقق من الواجهة
+
+- البناء والتشغيل: `./gradlew clean testDebugUnitTest assembleDebug` ينجح وينتج APK.
+- الواجهة: لا يوجد محاكي أندرويد في بيئة البناء (لا يوجد تسريع عتاد)، لذلك لم يُشغَّل التطبيق على
+  جهاز افتراضي. بدلاً من ذلك تُرسم شاشات Compose نفسها على JVM برسوميات أصلية (Robolectric
+  Native Graphics + Roborazzi) في `ScreenshotTest`، والصور الناتجة هي الملفات في
+  `docs/screenshots/`، وقد راجعتها بالعين: اتجاه RTL صحيح، النص العثماني بخط أميري قرآن،
+  الأرقام العربية الهندية، تمييز الآية الجارية، شريط التشغيل، والوضع الليلي.
+- ما لا يغطيه هذا: سلوك التشغيل الصوتي الفعلي على جهاز، والتخطيط على أحجام شاشات حقيقية
+  (اللقطات بمقاس ٤١١×٨٩١ نقطة). هذه تحتاج تشغيل التطبيق على جهاز أو محاكي.
+
+لتوليد اللقطات من جديد:
+
+```bash
+./gradlew recordRoborazziDebug
+# الناتج: app/build/screenshots/
+```
 
 ## المصادر والتراخيص
 
