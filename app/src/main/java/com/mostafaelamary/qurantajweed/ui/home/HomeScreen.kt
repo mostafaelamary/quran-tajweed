@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mostafaelamary.qurantajweed.core.ArabicDigits
+import com.mostafaelamary.qurantajweed.ui.reader.QuranTextBlock
 import com.mostafaelamary.qurantajweed.ui.theme.quranTextStyle
 
 @Composable
@@ -291,26 +292,12 @@ internal fun wordRange(text: String, index: Int?): IntRange? {
  */
 @Composable
 private fun PreviewText(text: String, wordIndex: Int?) {
-    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-    val range = remember(text, wordIndex) { wordRange(text, wordIndex) }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Text(
+    QuranTextBlock(
         text = text,
-        style = quranTextStyle(22),
+        fontSizeSp = 26,
         color = MaterialTheme.colorScheme.onPrimaryContainer,
+        highlightRange = remember(text, wordIndex) { wordRange(text, wordIndex) },
         textAlign = TextAlign.Start,
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val result = layout ?: return@drawBehind
-                val r = range ?: return@drawBehind
-                if (r.first < 0 || r.last + 1 > result.layoutInput.text.length) return@drawBehind
-                drawPath(
-                    path = result.getPathForRange(r.first, r.last + 1),
-                    color = highlight,
-                )
-            },
-        onTextLayout = { layout = it },
     )
 }
 

@@ -384,47 +384,6 @@ internal fun mushafPageString(ayahs: List<Ayah>): String = buildString {
     }
 }
 
-/**
- * تظليل الآية كاملة: شريط رفيع لكل سطر تشغله الآية، بارتفاع يقارب ارتفاع الحرف،
- * لا صندوقاً حول كلمة واحدة في أول السطر.
- */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAyahHighlight(
-    layout: TextLayoutResult,
-    range: IntRange,
-    color: Color,
-) {
-    val firstLine = layout.getLineForOffset(range.first)
-    val lastLine = layout.getLineForOffset(range.last.coerceAtMost(layout.layoutInput.text.length - 1))
-    val top = layout.getLineTop(firstLine)
-    val bottom = layout.getLineBottom(lastLine)
-    val height = (layout.layoutInput.style.fontSize.toPx() * 1.35f).coerceAtMost(bottom - top)
-    for (line in firstLine..lastLine) {
-        val lineTop = layout.getLineTop(line)
-        val lineBottom = layout.getLineBottom(line)
-        val lineLeft = layout.getLineLeft(line)
-        val lineRight = layout.getLineRight(line)
-        val startX = if (line == firstLine) {
-            layout.getHorizontalPosition(range.first, usePrimaryDirection = true)
-        } else {
-            lineRight
-        }
-        val endX = if (line == lastLine) {
-            layout.getHorizontalPosition(range.last + 1, usePrimaryDirection = false)
-        } else {
-            lineLeft
-        }
-        val left = minOf(startX, endX).coerceIn(lineLeft, lineRight)
-        val right = maxOf(startX, endX).coerceIn(lineLeft, lineRight)
-        val rectTop = (lineBottom - height).coerceAtLeast(lineTop)
-        drawRoundRect(
-            color = color,
-            topLeft = androidx.compose.ui.geometry.Offset(left, rectTop),
-            size = androidx.compose.ui.geometry.Size(right - left, lineBottom - rectTop),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f),
-        )
-    }
-}
-
 @Composable
 private fun MushafText(
     state: ReaderUiState,
@@ -457,33 +416,20 @@ private fun MushafText(
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-    Text(
+    QuranTextBlock(
         text = pageText,
-        style = quranTextStyle(state.fontSizeSp),
-        textAlign = TextAlign.Justify,
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val result = layout ?: return@drawBehind
-                val range = currentRange ?: return@drawBehind
-                if (range.first < 0 || range.last + 1 > result.layoutInput.text.length) return@drawBehind
-                drawAyahHighlight(result, range, highlightColor.copy(alpha = 0.14f))
-            }
-            .pointerInput(spans, ayahs) {
-                detectTapGestures(
-                    onTap = { position ->
-                        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
-                        val hit = spans.firstOrNull { offset in it.start..it.end } ?: return@detectTapGestures
-                        onAyahTap(hit.surah, hit.ayah)
-                    },
-                    onLongPress = { position ->
-                        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
-                        val hit = spans.firstOrNull { offset in it.start..it.end } ?: return@detectTapGestures
-                        onOpenTafsir(hit.surah, hit.ayah)
-                    },
-                )
-            },
-        onTextLayout = { layout = it },
+        fontSizeSp = state.fontSizeSp,
+        highlightRange = currentRange,
+        highlightColor = highlightColor.copy(alpha = 0.15f),
+        onTapOffset = { offset ->
+            val hit = spans.firstOrNull { offset in it.start..it.end }
+            if (hit != null) onAyahTap(hit.surah, hit.ayah)
+        },
+        onLongPressOffset = { offset ->
+            val hit = spans.firstOrNull { offset in it.start..it.end }
+            if (hit != null) onOpenTafsir(hit.surah, hit.ayah)
+        },
+        onLayout = { layout = it },
     )
     Text(
         text = "اضغط آية للتشغيل، واضغط مطوّلاً لفتح تفسيرها.",
