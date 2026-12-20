@@ -1,6 +1,8 @@
 package com.mostafaelamary.qurantajweed.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -236,12 +242,7 @@ private fun LastPositionCard(state: LastPositionUi, onContinue: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            Text(
-                text = highlightWord(state.text, state.wordIndex),
-                style = quranTextStyle(22),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Start,
-            )
+            PreviewText(text = state.text, wordIndex = state.wordIndex)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "آية ${ArabicDigits.toArabic(state.ayah)} من ${ArabicDigits.toArabic(state.ayahCount)}",
@@ -270,26 +271,47 @@ private fun LastPositionCard(state: LastPositionUi, onContinue: () -> Unit) {
 }
 
 /** يُبرز الكلمة الجارية داخل نص المعاينة. */
-internal fun highlightWord(text: String, index: Int?): AnnotatedString {
-    if (text.isEmpty()) return AnnotatedString("")
-    val words = text.split(' ')
-    if (index == null || index !in words.indices) return AnnotatedString(text)
-    return buildAnnotatedString {
-        words.forEachIndexed { i, word ->
-            if (i > 0) append(' ')
-            if (i == index) {
-                pushStyle(
-                    SpanStyle(
-                        background = androidx.compose.ui.graphics.Color(0x33FFC107),
-                    )
-                )
-                append(word)
-                pop()
-            } else {
-                append(word)
-            }
+internal fun wordRange(text: String, index: Int?): IntRange? {
+    if (text.isEmpty() || index == null) return null
+    var cursor = 0
+    var current = 0
+    text.split(' ').forEach { word ->
+        if (word.isNotEmpty()) {
+            if (current == index) return cursor until (cursor + word.length)
+            current++
         }
+        cursor += word.length + 1
     }
+    return null
+}
+
+/**
+ * معاينة الآية في الرئيسية: نص واحد كما هو، بنفس نمط القارئ (خط أمير القرآن)،
+ * وإبراز الكلمة الجارية يُرسم خلف النص اعتماداً على تخطيطه، فلا يتغيّر تشكيل الحروف.
+ */
+@Composable
+private fun PreviewText(text: String, wordIndex: Int?) {
+    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    val range = remember(text, wordIndex) { wordRange(text, wordIndex) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text = text,
+        style = quranTextStyle(22),
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        textAlign = TextAlign.Start,
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val result = layout ?: return@drawBehind
+                val r = range ?: return@drawBehind
+                if (r.first < 0 || r.last + 1 > result.layoutInput.text.length) return@drawBehind
+                drawPath(
+                    path = result.getPathForRange(r.first, r.last + 1),
+                    color = highlight,
+                )
+            },
+        onTextLayout = { layout = it },
+    )
 }
 
 @Composable

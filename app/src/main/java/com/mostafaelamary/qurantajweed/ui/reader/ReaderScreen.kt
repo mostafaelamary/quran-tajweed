@@ -384,6 +384,47 @@ internal fun mushafPageString(ayahs: List<Ayah>): String = buildString {
     }
 }
 
+/**
+ * تظليل الآية كاملة: شريط رفيع لكل سطر تشغله الآية، بارتفاع يقارب ارتفاع الحرف،
+ * لا صندوقاً حول كلمة واحدة في أول السطر.
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAyahHighlight(
+    layout: TextLayoutResult,
+    range: IntRange,
+    color: Color,
+) {
+    val firstLine = layout.getLineForOffset(range.first)
+    val lastLine = layout.getLineForOffset(range.last.coerceAtMost(layout.layoutInput.text.length - 1))
+    val top = layout.getLineTop(firstLine)
+    val bottom = layout.getLineBottom(lastLine)
+    val height = (layout.layoutInput.style.fontSize.toPx() * 1.35f).coerceAtMost(bottom - top)
+    for (line in firstLine..lastLine) {
+        val lineTop = layout.getLineTop(line)
+        val lineBottom = layout.getLineBottom(line)
+        val lineLeft = layout.getLineLeft(line)
+        val lineRight = layout.getLineRight(line)
+        val startX = if (line == firstLine) {
+            layout.getHorizontalPosition(range.first, usePrimaryDirection = true)
+        } else {
+            lineRight
+        }
+        val endX = if (line == lastLine) {
+            layout.getHorizontalPosition(range.last + 1, usePrimaryDirection = false)
+        } else {
+            lineLeft
+        }
+        val left = minOf(startX, endX).coerceIn(lineLeft, lineRight)
+        val right = maxOf(startX, endX).coerceIn(lineLeft, lineRight)
+        val rectTop = (lineBottom - height).coerceAtLeast(lineTop)
+        drawRoundRect(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(left, rectTop),
+            size = androidx.compose.ui.geometry.Size(right - left, lineBottom - rectTop),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f),
+        )
+    }
+}
+
 @Composable
 private fun MushafText(
     state: ReaderUiState,
@@ -426,10 +467,7 @@ private fun MushafText(
                 val result = layout ?: return@drawBehind
                 val range = currentRange ?: return@drawBehind
                 if (range.first < 0 || range.last + 1 > result.layoutInput.text.length) return@drawBehind
-                drawPath(
-                    path = result.getPathForRange(range.first, range.last + 1),
-                    color = highlightColor.copy(alpha = 0.16f),
-                )
+                drawAyahHighlight(result, range, highlightColor.copy(alpha = 0.14f))
             }
             .pointerInput(spans, ayahs) {
                 detectTapGestures(

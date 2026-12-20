@@ -1,7 +1,7 @@
 package com.mostafaelamary.qurantajweed
 
 import com.mostafaelamary.qurantajweed.domain.model.Ayah
-import com.mostafaelamary.qurantajweed.ui.home.highlightWord
+import com.mostafaelamary.qurantajweed.ui.home.wordRange
 import com.mostafaelamary.qurantajweed.ui.reader.mushafPageString
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -76,10 +76,13 @@ class ReaderPageTextTest {
     }
 
     @Test
-    fun homePreviewKeepsEveryWordOfTheAyah() {
+    fun homePreviewHighlightsOnlyTheRequestedWord() {
         val text = verses.getValue("2:18")
-        assertEquals(text, highlightWord(text, null).text)
-        assertEquals(text, highlightWord(text, 2).text)
-        assertEquals(text, highlightWord(text, 99).text)
+        val words = text.split(' ')
+        val range = wordRange(text, 2)
+        assertTrue("يجب أن تُحدَّد كلمة واحدة", range != null)
+        assertEquals(words[2], text.substring(range!!.first, range.last + 1))
+        assertEquals(null, wordRange(text, null))
+        assertEquals(null, wordRange(text, 99))
     }
 }
