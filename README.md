@@ -134,6 +134,27 @@ quran-tajweed/
 
 4. مكان الملف: `app/build/outputs/apk/debug/app-debug.apk`
 
+## التوقيع وإصدار نسخة موقّعة
+
+إصدار `v1.1.1` موقّع بمفتاح إصدار ثابت (وليس مفتاح التطوير). المفتاح **غير موجود في المستودع**،
+وقراءة مساره وكلمته من متغيرات البيئة أو من `gradle.properties`:
+
+```bash
+export QURAN_KEYSTORE_PATH=/path/to/quran-release.jks
+export QURAN_KEYSTORE_PASSWORD='...'   # كلمة المرور محفوظة في خزنة المستخدم
+export QURAN_KEY_ALIAS=quran
+export QURAN_KEY_PASSWORD="$QURAN_KEYSTORE_PASSWORD"   # PKCS12 يستخدم كلمة واحدة
+
+./gradlew assembleRelease
+# الناتج: app/build/outputs/apk/release/app-release.apk
+```
+
+بصمة شهادة التوقيع (SHA-256):
+`6d2003bfa8569e344b8e2f21a40edb410e4e935a01c3271d30e84b837e1d90c6`
+
+بدون المفتاح يبقى `assembleRelease` يعمل لكنه ينتج APK غير موقّع. احتفظ بنسخة من المفتاح وكلمته:
+فقدانه يعني أن أي تحديث لاحق لن يُثبَّت فوق التطبيق الموجود على الجهاز.
+
 ## البناء محلياً
 
 المتطلبات: JDK 17، Android SDK (platform 35، build-tools 35).
