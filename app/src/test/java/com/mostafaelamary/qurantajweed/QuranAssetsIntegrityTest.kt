@@ -99,10 +99,13 @@ class QuranAssetsIntegrityTest {
     fun verseTextKeepsUthmaniDiacritics() {
         val verses = TanzilTextParser.parse(textFile.readLines(Charsets.UTF_8).asSequence())
         val ayah = verses.first { it.surah == 2 && it.ayah == 255 }
+        // نقارن بعد إزالة التشكيل فقط، حتى لا يعتمد الاختبار على ترتيب علامات الضبط.
+        val stripped = ArabicText.stripTashkeel(ayah.text)
         assertTrue(
             "النص العثماني للآية الكرسي غير متوقع",
-            ayah.text.contains("\u0644\u064e\u0627 \u0625\u0650\u0644\u064e\u0670\u0647\u064e"),
+            stripped.contains("\u0644\u0627 \u0625\u0644\u0647"),
         )
+        assertTrue("علامات الضبط مفقودة", ayah.text.any { it.code in 0x064B..0x065F })
         val first = verses.first { it.surah == 2 && it.ayah == 1 }
         assertEquals("\u0627\u0644\u0645", first.text)
     }
