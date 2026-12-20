@@ -22,20 +22,20 @@ android {
 
     signingConfigs {
         // يُقرأ من متغيرات البيئة أو من gradle.properties، ولا يُحفظ المفتاح أو كلماته في المستودع.
-        val keystorePath = System.getenv("QURAN_KEYSTORE_PATH")
+        val keystorePathValue = System.getenv("QURAN_KEYSTORE_PATH")
             ?: (project.findProperty("quran.keystorePath") as String?)
-        val storePassword = System.getenv("QURAN_KEYSTORE_PASSWORD")
+        val keystorePasswordValue = System.getenv("QURAN_KEYSTORE_PASSWORD")
             ?: (project.findProperty("quran.keystorePassword") as String?)
-        val keyAliasValue = System.getenv("QURAN_KEY_ALIAS")
+        val aliasValue = System.getenv("QURAN_KEY_ALIAS")
             ?: (project.findProperty("quran.keyAlias") as String?) ?: "quran"
         val keyPasswordValue = System.getenv("QURAN_KEY_PASSWORD")
-            ?: (project.findProperty("quran.keyPassword") as String?) ?: storePassword
+            ?: (project.findProperty("quran.keyPassword") as String?) ?: keystorePasswordValue
 
-        if (keystorePath != null && storePassword != null) {
+        if (keystorePathValue != null && keystorePasswordValue != null) {
             create("release") {
-                storeFile = file(keystorePath)
-                storePassword = storePassword
-                keyAlias = keyAliasValue
+                storeFile = file(keystorePathValue)
+                storePassword = keystorePasswordValue
+                keyAlias = aliasValue
                 keyPassword = keyPasswordValue
             }
         }
