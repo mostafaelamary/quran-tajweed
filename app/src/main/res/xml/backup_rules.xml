@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Phase 1 stores no recordings; nothing personal is backed up beyond preferences. -->
+    <include domain="sharedpref" path="." />
+</full-backup-content>

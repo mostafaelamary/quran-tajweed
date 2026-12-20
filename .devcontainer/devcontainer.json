@@ -1,0 +1,18 @@
+{
+  "name": "Quran Tajweed — Android",
+  "image": "mcr.microsoft.com/devcontainers/java:1-17-bookworm",
+  "remoteUser": "vscode",
+  "postCreateCommand": "bash .devcontainer/setup-android.sh",
+  "containerEnv": {
+    "ANDROID_SDK_ROOT": "/usr/local/android-sdk",
+    "ANDROID_HOME": "/usr/local/android-sdk"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack",
+        "fwcd.kotlin"
+      ]
+    }
+  }
+}
