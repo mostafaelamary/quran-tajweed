@@ -1,7 +1,5 @@
 {
-  "name": "Quran Tajweed — Android",
-  "image": "mcr.microsoft.com/devcontainers/java:1-17-bookworm",
-  "remoteUser": "vscode",
+  "name": "Quran Tajweed Android",
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {
       "version": "latest"
