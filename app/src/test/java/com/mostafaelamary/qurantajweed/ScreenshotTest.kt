@@ -159,8 +159,11 @@ class ScreenshotTest {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     ReaderContent(
                         state = ReaderUiState(
-                            surah = surahs[1],
+                            pageNumber = ayahs.first().page,
+                            pageCount = 604,
+                            juz = ayahs.first().juz,
                             ayahs = ayahs,
+                            surahNames = surahs.associate { it.index to it.name },
                             loading = false,
                             fontSizeSp = 26,
                             repeatPerAyah = 2,
@@ -179,23 +182,9 @@ class ScreenshotTest {
                                 positionMs = 4_000,
                                 durationMs = 9_000,
                             ),
-                            selectionStart = 1,
-                            selectionEnd = 5,
                             loopRange = true,
                         ),
                         onBack = {},
-                        onAyahTap = {},
-                        onAyahLongPress = {},
-                        onTogglePlay = {},
-                        onPrevious = {},
-                        onNext = {},
-                        onCycleSpeed = {},
-                        onCycleRepeat = {},
-                        onToggleLoop = {},
-                        onIncreaseFont = {},
-                        onDecreaseFont = {},
-                        onOpenReciters = {},
-                        onClearSelection = {},
                     )
                 }
             }

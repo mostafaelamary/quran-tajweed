@@ -287,6 +287,9 @@ class HifzRepository @Inject constructor(
         return after
     }
 
+    /** عدد الآيات التي راجعها أو سمّعها اليوم (بلا تكرار). */
+    fun todayVerses(): Flow<Int> = hifzDao.versesOn(today())
+
     fun stats(): Flow<HifzStats> {
         val today = today()
         return combine(

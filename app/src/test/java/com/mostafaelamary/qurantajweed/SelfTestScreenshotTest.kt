@@ -100,38 +100,33 @@ class SelfTestScreenshotTest {
 
     @Test
     fun readerSelfTestScreen() {
+        val ayahs = ayahs(67, 1, 6)
         composeRule.setContent {
             QuranTajweedTheme(themeMode = ThemeMode.LIGHT) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     ReaderContent(
                         state = ReaderUiState(
-                            surah = surahs[66],
-                            ayahs = ayahs(67, 1, 6),
+                            pageNumber = ayahs.first().page,
+                            pageCount = 604,
+                            juz = ayahs.first().juz,
+                            ayahs = ayahs,
+                            surahNames = surahs.associate { it.index to it.name },
                             loading = false,
-                            fontSizeSp = 26,
+                            fontSizeSp = 24,
                             repeatPerAyah = 1,
                             speed = 1f,
                             reciter = ReciterCatalog.DEFAULT,
-                            player = PlayerState(),
+                            player = PlayerState(currentAyah = 2),
                             selfTest = true,
-                            revealedWords = mapOf(1 to setOf(0), 2 to setOf(0, 1, 2, 3)),
+                            revealedWords = mapOf(
+                                "67:1" to setOf(0),
+                                "67:2" to setOf(0, 1, 2, 3),
+                            ),
+                            marks = mapOf("67:1" to SelfTestMark.CORRECT),
                             alternateWords = false,
-                            marks = mapOf(1 to SelfTestMark.CORRECT),
-                            selfTestMessage = "أُثبتت الآية ١: صحيح. المراجعة القادمة بعد ٦ يوم.",
+                            selfTestMessage = "الآية ١: صحيح ✓ — المراجعة بعد ٦ يوم.",
                         ),
                         onBack = {},
-                        onAyahTap = {},
-                        onAyahLongPress = {},
-                        onTogglePlay = {},
-                        onPrevious = {},
-                        onNext = {},
-                        onCycleSpeed = {},
-                        onCycleRepeat = {},
-                        onToggleLoop = {},
-                        onIncreaseFont = {},
-                        onDecreaseFont = {},
-                        onOpenReciters = {},
-                        onClearSelection = {},
                     )
                 }
             }

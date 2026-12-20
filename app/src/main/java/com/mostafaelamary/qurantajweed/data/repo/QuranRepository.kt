@@ -40,7 +40,14 @@ class QuranRepository @Inject constructor(
     fun ayahsOfJuz(juz: Int): Flow<List<Ayah>> =
         dao.ayahsOfJuz(juz).map { list -> list.map { it.toDomain() } }
 
+    fun ayahsOfPage(page: Int): Flow<List<Ayah>> =
+        dao.ayahsOfPage(page).map { list -> list.map { it.toDomain() } }
+
+    suspend fun pageCount(): Int = dao.pageCount()
+
     suspend fun surah(index: Int): Surah? = dao.surah(index)?.toDomain()
+
+    suspend fun surahsOnce(): List<Surah> = dao.surahsOnce().map { it.toDomain() }
 
     suspend fun ayah(surah: Int, ayah: Int): Ayah? = dao.ayah(surah, ayah)?.toDomain()
 

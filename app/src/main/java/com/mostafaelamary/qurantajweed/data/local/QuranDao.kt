@@ -22,6 +22,12 @@ abstract class QuranDao {
     @Query("SELECT * FROM ayahs WHERE juz = :juz ORDER BY globalIndex")
     abstract fun ayahsOfJuz(juz: Int): Flow<List<AyahEntity>>
 
+    @Query("SELECT * FROM ayahs WHERE page = :page ORDER BY globalIndex")
+    abstract fun ayahsOfPage(page: Int): Flow<List<AyahEntity>>
+
+    @Query("SELECT MAX(`index`) FROM pages")
+    abstract suspend fun pageCount(): Int
+
     @Query("SELECT * FROM ayahs WHERE surah = :surah AND ayah = :ayah LIMIT 1")
     abstract suspend fun ayah(surah: Int, ayah: Int): AyahEntity?
 

@@ -2,7 +2,17 @@ package com.mostafaelamary.qurantajweed.ui.nav
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
@@ -14,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -35,6 +47,7 @@ import com.mostafaelamary.qurantajweed.data.repo.HifzRepository
 import com.mostafaelamary.qurantajweed.notifications.ReminderScheduler
 import com.mostafaelamary.qurantajweed.ui.about.AboutScreen
 import com.mostafaelamary.qurantajweed.ui.hifz.HifzScreen
+import com.mostafaelamary.qurantajweed.ui.home.HomeScreen
 import com.mostafaelamary.qurantajweed.ui.reader.ReaderScreen
 import com.mostafaelamary.qurantajweed.ui.review.ReviewScreen
 import com.mostafaelamary.qurantajweed.ui.search.SearchScreen
@@ -50,18 +63,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 object Routes {
+    const val HOME = "home"
     const val SURAHS = "surahs"
     const val HIFZ = "hifz"
     const val STATS = "stats"
     const val REVIEW = "review"
-    const val READER = "reader/{surah}?ayah={ayah}"
+    const val READER = "reader/{surah}?ayah={ayah}&test={test}"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
 
-    fun reader(surah: Int, ayah: Int = 0): String = "reader/$surah?ayah=$ayah"
+    fun reader(surah: Int, ayah: Int = 0, test: Boolean = false): String =
+        "reader/$surah?ayah=$ayah&test=$test"
 
-    val topLevel = setOf(SURAHS, HIFZ, STATS)
+    val topLevel = setOf(HOME, SURAHS, STATS, SETTINGS)
 }
 
 @HiltViewModel
@@ -69,7 +84,7 @@ class AppViewModel @Inject constructor(
     private val seeder: QuranSeeder,
     private val hifzRepository: HifzRepository,
     private val reminderScheduler: ReminderScheduler,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     val settings = settingsRepository.settings.stateIn(
@@ -77,6 +92,12 @@ class AppViewModel @Inject constructor(
         started = SharingStarted.Eagerly,
         initialValue = UserSettings(),
     )
+
+    /** آخر موضع قراءة محفوظ، للمتابعة ولزر التسميع في الشريط السفلي. */
+    fun lastPosition(): Pair<Int, Int> {
+        val current = settings.value
+        return current.lastSurah to current.lastAyah
+    }
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -101,7 +122,10 @@ fun QuranRoot(viewModel: AppViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun QuranNavHost(navController: NavHostController = rememberNavController()) {
+fun QuranNavHost(
+    navController: NavHostController = rememberNavController(),
+    viewModel: AppViewModel = hiltViewModel(),
+) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute in Routes.topLevel
@@ -114,10 +138,14 @@ fun QuranNavHost(navController: NavHostController = rememberNavController()) {
                     currentRoute = currentRoute,
                     onNavigate = { route ->
                         navController.navigate(route) {
-                            popUpTo(Routes.SURAHS) { saveState = true }
+                            popUpTo(Routes.HOME) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
+                    },
+                    onSelfTest = {
+                        val (surah, ayah) = viewModel.lastPosition()
+                        navController.navigate(Routes.reader(surah, ayah, test = true))
                     },
                 )
             }
@@ -125,9 +153,30 @@ fun QuranNavHost(navController: NavHostController = rememberNavController()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.SURAHS,
+            startDestination = Routes.HOME,
             modifier = Modifier.padding(padding),
         ) {
+            composable(Routes.HOME) {
+                HomeScreen(
+                    onContinueReading = {
+                        val (surah, ayah) = viewModel.lastPosition()
+                        navController.navigate(Routes.reader(surah, ayah))
+                    },
+                    onSelfTest = {
+                        val (surah, ayah) = viewModel.lastPosition()
+                        navController.navigate(Routes.reader(surah, ayah, test = true))
+                    },
+                    onListen = {
+                        val (surah, ayah) = viewModel.lastPosition()
+                        navController.navigate(Routes.reader(surah, ayah))
+                    },
+                    onReview = { navController.navigate(Routes.REVIEW) },
+                    onAchievements = { navController.navigate(Routes.STATS) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onOpenMushaf = { navController.navigate(Routes.SURAHS) },
+                    onOpenPlan = { navController.navigate(Routes.HIFZ) },
+                )
+            }
             composable(Routes.SURAHS) {
                 SurahListScreen(
                     onOpenSurah = { surah -> navController.navigate(Routes.reader(surah)) },
@@ -151,6 +200,10 @@ fun QuranNavHost(navController: NavHostController = rememberNavController()) {
                     navArgument("ayah") {
                         type = NavType.IntType
                         defaultValue = 0
+                    },
+                    navArgument("test") {
+                        type = NavType.BoolType
+                        defaultValue = false
                     },
                 ),
             ) {
@@ -180,20 +233,52 @@ fun QuranNavHost(navController: NavHostController = rememberNavController()) {
 private data class TopLevelDestination(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
-private fun QuranBottomBar(currentRoute: String?, onNavigate: (String) -> Unit) {
-    val destinations = listOf(
+private fun QuranBottomBar(
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+    onSelfTest: () -> Unit,
+) {
+    val right = listOf(
+        TopLevelDestination(Routes.HOME, "الرئيسية", Icons.Filled.Home),
         TopLevelDestination(Routes.SURAHS, "المصحف", Icons.Filled.MenuBook),
-        TopLevelDestination(Routes.HIFZ, "الحفظ", Icons.Filled.School),
-        TopLevelDestination(Routes.STATS, "الإحصائيات", Icons.Filled.BarChart),
     )
-    NavigationBar {
-        destinations.forEach { destination ->
-            NavigationBarItem(
-                selected = currentRoute == destination.route,
-                onClick = { onNavigate(destination.route) },
-                icon = { Icon(destination.icon, contentDescription = destination.label) },
-                label = { Text(destination.label) },
+    val left = listOf(
+        TopLevelDestination(Routes.STATS, "التقدم", Icons.Filled.BarChart),
+        TopLevelDestination(Routes.SETTINGS, "الإعدادات", Icons.Filled.Settings),
+    )
+    Box {
+        NavigationBar {
+            right.forEach { BottomBarItem(it, currentRoute, onNavigate) }
+            Spacer(Modifier.weight(1f))
+            left.forEach { BottomBarItem(it, currentRoute, onNavigate) }
+        }
+        FloatingActionButton(
+            onClick = onSelfTest,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-16).dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Visibility,
+                contentDescription = "تسميع",
+                modifier = Modifier.size(24.dp),
             )
         }
     }
+}
+
+@Composable
+private fun RowScope.BottomBarItem(
+    destination: TopLevelDestination,
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+) {
+    NavigationBarItem(
+        selected = currentRoute == destination.route,
+        onClick = { onNavigate(destination.route) },
+        icon = { Icon(destination.icon, contentDescription = destination.label) },
+        label = { Text(destination.label) },
+    )
 }

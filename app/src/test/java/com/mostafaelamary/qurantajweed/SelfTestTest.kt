@@ -1,7 +1,7 @@
 package com.mostafaelamary.qurantajweed
 
 import com.mostafaelamary.qurantajweed.domain.srs.ReviewGrade
-import com.mostafaelamary.qurantajweed.ui.reader.isWordHidden
+import com.mostafaelamary.qurantajweed.ui.reader.ReaderViewModel
 import com.mostafaelamary.qurantajweed.domain.srs.SelfTestMark
 import com.mostafaelamary.qurantajweed.domain.srs.Sm2Scheduler
 import com.mostafaelamary.qurantajweed.domain.srs.SrsCard
@@ -65,19 +65,22 @@ class SelfTestTest {
         assertTrue(card.easeFactor >= Sm2Scheduler.MIN_EASE)
     }
 
+    private fun isHidden(selfTest: Boolean, alternateWords: Boolean, index: Int): Boolean =
+        selfTest && ReaderViewModel.isHiddenIndex(alternateWords, index)
+
     @Test
     fun wordCoverageHidesEverythingOrEveryOtherWord() {
         // خارج وضع التسميع: لا شيء مخفي
-        assertTrue(!isWordHidden(selfTest = false, alternateWords = false, index = 0))
-        assertTrue(!isWordHidden(selfTest = false, alternateWords = true, index = 0))
+        assertTrue(!isHidden(selfTest = false, alternateWords = false, index = 0))
+        assertTrue(!isHidden(selfTest = false, alternateWords = true, index = 0))
 
         // إخفاء كل الكلمات
-        assertTrue(isWordHidden(selfTest = true, alternateWords = false, index = 0))
-        assertTrue(isWordHidden(selfTest = true, alternateWords = false, index = 7))
+        assertTrue(isHidden(selfTest = true, alternateWords = false, index = 0))
+        assertTrue(isHidden(selfTest = true, alternateWords = false, index = 7))
 
         // إخفاء كلمة من كل كلمتين: الزوجية مخفية والفردية ظاهرة
-        assertTrue(isWordHidden(selfTest = true, alternateWords = true, index = 0))
-        assertTrue(!isWordHidden(selfTest = true, alternateWords = true, index = 1))
-        assertTrue(isWordHidden(selfTest = true, alternateWords = true, index = 4))
+        assertTrue(isHidden(selfTest = true, alternateWords = true, index = 0))
+        assertTrue(!isHidden(selfTest = true, alternateWords = true, index = 1))
+        assertTrue(isHidden(selfTest = true, alternateWords = true, index = 4))
     }
 }

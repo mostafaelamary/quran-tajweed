@@ -43,6 +43,9 @@ interface HifzDao {
     @Query("SELECT COUNT(*) FROM review_logs WHERE reviewedAtEpochDay = :day")
     fun reviewsOn(day: Long): Flow<Int>
 
+    @Query("SELECT COUNT(DISTINCT surah || ':' || ayah) FROM review_logs WHERE reviewedAtEpochDay = :day")
+    fun versesOn(day: Long): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCard(card: ReviewCardEntity): Long
 

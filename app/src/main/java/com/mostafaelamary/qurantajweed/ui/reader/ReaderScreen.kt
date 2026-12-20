@@ -1,16 +1,12 @@
 package com.mostafaelamary.qurantajweed.ui.reader
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,27 +15,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +40,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,19 +56,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mostafaelamary.qurantajweed.core.ArabicDigits
-import com.mostafaelamary.qurantajweed.data.prefs.UserSettings
-import com.mostafaelamary.qurantajweed.data.remote.Reciter
-import com.mostafaelamary.qurantajweed.data.remote.ReciterCatalog
 import com.mostafaelamary.qurantajweed.data.repo.TafsirRepository
 import com.mostafaelamary.qurantajweed.domain.model.Ayah
 import com.mostafaelamary.qurantajweed.domain.srs.SelfTestMark
 import com.mostafaelamary.qurantajweed.ui.components.PlayerBar
 import com.mostafaelamary.qurantajweed.ui.theme.quranTextStyle
+
+/** موضع نص الآية داخل نص الصفحة (لمعرفة الآية المنقور عليها). */
+private data class AyahSpan(val surah: Int, val ayah: Int, val start: Int, val end: Int)
 
 @Composable
 fun ReaderScreen(
@@ -88,8 +87,8 @@ fun ReaderScreen(
     ReaderContent(
         state = state,
         onBack = onBack,
+        onPageChanged = viewModel::onPageChanged,
         onAyahTap = viewModel::onAyahTap,
-        onAyahLongPress = viewModel::onAyahLongPress,
         onTogglePlay = viewModel::togglePlayPause,
         onPrevious = viewModel::previous,
         onNext = viewModel::next,
@@ -99,13 +98,14 @@ fun ReaderScreen(
         onIncreaseFont = { viewModel.setFontSize(state.fontSizeSp + 2) },
         onDecreaseFont = { viewModel.setFontSize(state.fontSizeSp - 2) },
         onOpenReciters = { showReciters = true },
-        onClearSelection = viewModel::clearSelection,
         onToggleSelfTest = viewModel::toggleSelfTest,
         onRevealWord = viewModel::revealWord,
+        onHintWord = viewModel::hintWord,
         onRevealWholeAyah = viewModel::revealWholeAyah,
         onHideAyah = viewModel::hideAyah,
         onToggleCoverage = viewModel::toggleSelfTestCoverage,
         onMarkAyah = viewModel::markAyah,
+        onFinishSelfTest = viewModel::finishSelfTest,
         onOpenTafsir = viewModel::openTafsir,
         onCloseTafsir = viewModel::closeTafsir,
     )
@@ -127,34 +127,35 @@ fun ReaderScreen(
 fun ReaderContent(
     state: ReaderUiState,
     onBack: () -> Unit,
-    onAyahTap: (Int) -> Unit,
-    onAyahLongPress: (Int) -> Unit,
-    onTogglePlay: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onCycleSpeed: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onToggleLoop: () -> Unit,
-    onIncreaseFont: () -> Unit,
-    onDecreaseFont: () -> Unit,
-    onOpenReciters: () -> Unit,
-    onClearSelection: () -> Unit,
+    onPageChanged: (Int) -> Unit = {},
+    onAyahTap: (Int, Int) -> Unit = { _, _ -> },
+    onTogglePlay: () -> Unit = {},
+    onPrevious: () -> Unit = {},
+    onNext: () -> Unit = {},
+    onCycleSpeed: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
+    onToggleLoop: () -> Unit = {},
+    onIncreaseFont: () -> Unit = {},
+    onDecreaseFont: () -> Unit = {},
+    onOpenReciters: () -> Unit = {},
     onToggleSelfTest: () -> Unit = {},
-    onRevealWord: (Int, Int) -> Unit = { _, _ -> },
-    onRevealWholeAyah: (Int, Int) -> Unit = { _, _ -> },
-    onHideAyah: (Int) -> Unit = {},
+    onRevealWord: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onHintWord: (Int, Int, Int, Boolean) -> Unit = { _, _, _, _ -> },
+    onRevealWholeAyah: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onHideAyah: (Int, Int) -> Unit = { _, _ -> },
     onToggleCoverage: () -> Unit = {},
-    onMarkAyah: (Int, SelfTestMark) -> Unit = { _, _ -> },
-    onOpenTafsir: (Int) -> Unit = {},
+    onMarkAyah: (Int, Int, SelfTestMark) -> Unit = { _, _, _ -> },
+    onFinishSelfTest: () -> Unit = {},
+    onOpenTafsir: (Int, Int) -> Unit = { _, _ -> },
     onCloseTafsir: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(state.initialAyah, state.ayahs.size) {
-        if (state.initialAyah > 0 && state.ayahs.isNotEmpty()) {
-            val index = state.ayahs.indexOfFirst { it.ayah == state.initialAyah }
-            if (index >= 0) listState.scrollToItem(index + 1)
-        }
+    val pagerState = rememberPagerState(
+        initialPage = (state.pageNumber - 1).coerceAtLeast(0),
+        pageCount = { state.pageCount.coerceAtLeast(1) },
+    )
+    LaunchedEffect(pagerState.currentPage) {
+        onPageChanged(pagerState.currentPage + 1)
     }
 
     Scaffold(
@@ -169,18 +170,10 @@ fun ReaderContent(
                 },
                 title = {
                     Column {
+                        Text(text = state.pageTitle, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = state.surah?.name ?: "المصحف",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        val first = state.ayahs.firstOrNull()
-                        Text(
-                            text = if (first != null) {
-                                "الجزء ${ArabicDigits.toArabic(first.juz)} · " +
-                                    "الصفحة ${ArabicDigits.toArabic(first.page)}"
-                            } else {
-                                "المصحف العثماني"
-                            },
+                            text = "الجزء ${ArabicDigits.toArabic(state.juz)} · " +
+                                "صفحة ${ArabicDigits.toArabic(state.pageNumber)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -194,11 +187,7 @@ fun ReaderContent(
                             } else {
                                 Icons.Filled.Visibility
                             },
-                            contentDescription = if (state.selfTest) {
-                                "إيقاف وضع التسميع"
-                            } else {
-                                "وضع التسميع"
-                            },
+                            contentDescription = if (state.selfTest) "إيقاف التسميع" else "تسميع",
                             tint = if (state.selfTest) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -219,58 +208,60 @@ fun ReaderContent(
             )
         },
         bottomBar = {
-            if (state.player.hasPlan) {
-                PlayerBar(
-                    state = state.player,
-                    repeatPerAyah = state.repeatPerAyah,
-                    reciterName = state.reciter.arabicName,
-                    loopRange = state.loopRange,
-                    onTogglePlay = onTogglePlay,
-                    onPrevious = onPrevious,
-                    onNext = onNext,
-                    onCycleSpeed = onCycleSpeed,
-                    onCycleRepeat = onCycleRepeat,
-                    onToggleLoop = onToggleLoop,
-                    onOpenReciters = onOpenReciters,
-                )
+            Column {
+                if (state.selfTest) {
+                    SelfTestBar(
+                        state = state,
+                        onHint = {
+                            val ayah = state.ayahs.firstOrNull { it.ayah == state.player.currentAyah }
+                                ?: state.ayahs.firstOrNull()
+                            if (ayah != null) {
+                                onHintWord(
+                                    ayah.surah,
+                                    ayah.ayah,
+                                    ayah.text.split(' ').count { it.isNotBlank() },
+                                    state.alternateWords,
+                                )
+                            }
+                        },
+                        onFinish = onFinishSelfTest,
+                        onToggleCoverage = onToggleCoverage,
+                    )
+                } else if (state.player.hasPlan) {
+                    PlayerBar(
+                        state = state.player,
+                        repeatPerAyah = state.repeatPerAyah,
+                        reciterName = state.reciter.arabicName,
+                        loopRange = state.loopRange,
+                        onTogglePlay = onTogglePlay,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        onCycleSpeed = onCycleSpeed,
+                        onCycleRepeat = onCycleRepeat,
+                        onToggleLoop = onToggleLoop,
+                        onOpenReciters = onOpenReciters,
+                    )
+                }
             }
         },
     ) { padding ->
-        LazyColumn(
-            state = listState,
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (state.selfTest) {
-                item(key = "selftest") {
-                    SelfTestBanner(state = state, onToggleCoverage = onToggleCoverage)
-                }
-            }
-            if (state.selectionStart != null) {
-                item(key = "selection") {
-                    SelectionBanner(state = state, onClear = onClearSelection)
-                }
-            }
-            items(items = state.ayahs, key = { "${it.surah}:${it.ayah}" }) { ayah ->
-                AyahRow(
-                    ayah = ayah,
-                    isCurrent = state.currentAyah == ayah.ayah,
-                    isSelected = isInSelection(state, ayah.ayah),
-                    fontSizeSp = state.fontSizeSp,
-                    selfTest = state.selfTest,
-                    revealedWords = state.revealedWords[ayah.ayah].orEmpty(),
-                    alternateWords = state.alternateWords,
-                    mark = state.marks[ayah.ayah],
-                    onTap = { if (!state.selfTest) onAyahTap(ayah.ayah) },
-                    onLongPress = { onAyahLongPress(ayah.ayah) },
-                    onRevealWord = { index -> onRevealWord(ayah.ayah, index) },
-                    onRevealWholeAyah = { count -> onRevealWholeAyah(ayah.ayah, count) },
-                    onHideAyah = { onHideAyah(ayah.ayah) },
-                    onMark = { mark -> onMarkAyah(ayah.ayah, mark) },
-                    onShowTafsir = { onOpenTafsir(ayah.ayah) },
-                )
-            }
+            beyondViewportPageCount = 1,
+        ) { index ->
+            val pageAyahs = if (index + 1 == state.pageNumber) state.ayahs else emptyList()
+            MushafPage(
+                state = state,
+                ayahs = pageAyahs,
+                pageNumber = index + 1,
+                onAyahTap = onAyahTap,
+                onRevealWord = onRevealWord,
+                onRevealWholeAyah = onRevealWholeAyah,
+                onHideAyah = onHideAyah,
+                onMarkAyah = onMarkAyah,
+                onOpenTafsir = onOpenTafsir,
+            )
         }
     }
 
@@ -285,230 +276,328 @@ fun ReaderContent(
     }
 }
 
-private fun isInSelection(state: ReaderUiState, ayah: Int): Boolean {
-    val start = state.selectionStart ?: return false
-    val end = state.selectionEnd ?: return ayah == start
-    return ayah in start..end
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelfTestBanner(state: ReaderUiState, onToggleCoverage: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(
-                text = "وضع التسميع",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
-            Text(
-                text = state.selfTestMessage
-                    ?: "تلو الآية من حفظك: اضغط الكلمة المخفية لتكشفها، أو اكشف الآية كاملة، ثم احكم على نفسك.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (state.alternateWords) {
-                        "الإخفاء: كلمة ظاهرة وكلمة مخفية"
-                    } else {
-                        "الإخفاء: كل الكلمات"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onToggleCoverage) {
-                    Text(
-                        text = if (state.alternateWords) "إخفاء الكل" else "كلمة من كل كلمتين",
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectionBanner(state: ReaderUiState, onClear: () -> Unit) {
-    val text = when {
-        state.selectionEnd == null ->
-            "اختر آخر آية في المقطع (بدأ التحديد من الآية ${ArabicDigits.toArabic(state.selectionStart ?: 0)})"
-        else ->
-            "المقطع: من الآية ${ArabicDigits.toArabic(state.selectionStart ?: 0)} " +
-                "إلى ${ArabicDigits.toArabic(state.selectionEnd)}"
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onClear) {
-                Icon(Icons.Filled.Close, contentDescription = "إلغاء التحديد")
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun AyahRow(
-    ayah: Ayah,
-    isCurrent: Boolean,
-    isSelected: Boolean,
-    fontSizeSp: Int,
-    selfTest: Boolean,
-    revealedWords: Set<Int>,
-    alternateWords: Boolean,
-    mark: SelfTestMark?,
-    onTap: () -> Unit,
-    onLongPress: () -> Unit,
-    onRevealWord: (Int) -> Unit,
-    onRevealWholeAyah: (Int) -> Unit,
-    onHideAyah: () -> Unit,
-    onMark: (SelfTestMark) -> Unit,
-    onShowTafsir: () -> Unit,
+private fun MushafPage(
+    state: ReaderUiState,
+    ayahs: List<Ayah>,
+    pageNumber: Int,
+    onAyahTap: (Int, Int) -> Unit,
+    onRevealWord: (Int, Int, Int) -> Unit,
+    onRevealWholeAyah: (Int, Int, Int) -> Unit,
+    onHideAyah: (Int, Int) -> Unit,
+    onMarkAyah: (Int, Int, SelfTestMark) -> Unit,
+    onOpenTafsir: (Int, Int) -> Unit,
 ) {
-    val container = when {
-        isCurrent -> MaterialTheme.colorScheme.primaryContainer
-        isSelected -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val words = remember(ayah.text) { ayah.text.split(' ').filter { it.isNotBlank() } }
-    val hiddenCount = words.indices.count { index -> isWordHidden(selfTest, alternateWords, index) }
-    val revealedHidden = words.indices.count { index ->
-        isWordHidden(selfTest, alternateWords, index) && index in revealedWords
-    }
-
-    Card(
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onTap, onLongClick = onLongPress),
-        colors = CardDefaults.cardColors(containerColor = container),
-        border = if (isCurrent) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row {
-                if (selfTest) {
-                    FlowRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        words.forEachIndexed { index, word ->
-                            val hidden = isWordHidden(selfTest, alternateWords, index) &&
-                                index !in revealedWords
-                            if (hidden) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable { onRevealWord(index) }
-                                        .padding(horizontal = 3.dp, vertical = 2.dp),
-                                ) {
-                                    Text(
-                                        text = word,
-                                        style = quranTextStyle(fontSizeSp),
-                                        color = Color.Transparent,
-                                    )
-                                }
-                            } else {
-                                Text(text = word, style = quranTextStyle(fontSizeSp))
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        text = ayah.text,
-                        style = quranTextStyle(fontSizeSp),
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Justify,
-                    )
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+        ) {
+            if (ayahs.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = ArabicDigits.toArabic(ayah.ayah),
+                            text = "الجزء ${ArabicDigits.toArabic(ayahs.first().juz)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "صفحة ${ArabicDigits.toArabic(pageNumber)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onShowTafsir, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = "تفسير الآية",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    state.surahStarts.forEach { surahIndex ->
+                        SurahHeader(name = state.surahNames[surahIndex] ?: "")
+                    }
+
+                    if (state.selfTest) {
+                        SelfTestPage(
+                            state = state,
+                            ayahs = ayahs,
+                            onRevealWord = onRevealWord,
+                            onRevealWholeAyah = onRevealWholeAyah,
+                            onHideAyah = onHideAyah,
+                            onMarkAyah = onMarkAyah,
+                            onOpenTafsir = onOpenTafsir,
+                        )
+                    } else {
+                        MushafText(
+                            state = state,
+                            ayahs = ayahs,
+                            onAyahTap = onAyahTap,
+                            onOpenTafsir = onOpenTafsir,
                         )
                     }
-                }
-            }
-
-            if (selfTest) {
-                Spacer(modifier = Modifier.height(6.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(6.dp))
-                if (mark == null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (revealedHidden < hiddenCount) {
-                            TextButton(onClick = { onRevealWholeAyah(words.size) }) {
-                                Text("كشف الآية كاملة")
-                            }
-                        } else if (revealedHidden > 0) {
-                            TextButton(onClick = onHideAyah) { Text("إعادة الحجب") }
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        FilledTonalButton(onClick = { onMark(SelfTestMark.CORRECT) }) {
-                            Text("صحيح")
-                        }
-                        OutlinedButton(onClick = { onMark(SelfTestMark.WRONG) }) {
-                            Text("خطأ")
-                        }
-                    }
-                } else {
-                    Text(
-                        text = if (mark == SelfTestMark.CORRECT) {
-                            "سُجّل: صحيح ✓ — تحرّك جدول المراجعة"
-                        } else {
-                            "سُجّل: خطأ ✗ — ستعود الآية غداً"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (mark == SelfTestMark.CORRECT) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                    )
                 }
             }
         }
     }
 }
 
-/** هل الكلمة مخفية في وضع التسميع؟ كل الكلمات، أو كلمة من كل كلمتين. */
-internal fun isWordHidden(selfTest: Boolean, alternateWords: Boolean, index: Int): Boolean =
-    selfTest && (!alternateWords || index % 2 == 0)
+@Composable
+private fun SurahHeader(name: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Text(
+            text = "سورة $name",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        )
+    }
+}
+
+/** نص الصفحة كاملاً كفقرة واحدة، وأرقام الآيات دوائر داخل النص. */
+@Composable
+private fun MushafText(
+    state: ReaderUiState,
+    ayahs: List<Ayah>,
+    onAyahTap: (Int, Int) -> Unit,
+    onOpenTafsir: (Int, Int) -> Unit,
+) {
+    val spans = remember(ayahs) { mutableListOf<AyahSpan>() }
+    val highlightColor = MaterialTheme.colorScheme.primaryContainer
+    val text: AnnotatedString = remember(ayahs, state.currentAyah, highlightColor) {
+        spans.clear()
+        buildAnnotatedString {
+            ayahs.forEachIndexed { index, ayah ->
+                if (index > 0) append(' ')
+                val start = length
+                pushStyle(
+                    SpanStyle(
+                        background = if (state.currentAyah == ayah.ayah) {
+                            highlightColor
+                        } else {
+                            Color.Transparent
+                        },
+                    )
+                )
+                append(ayah.text)
+                pop()
+                append(" ")
+                append('\u06DD')
+                append(ArabicDigits.toArabic(ayah.ayah))
+                spans.add(AyahSpan(ayah.surah, ayah.ayah, start, length))
+            }
+        }
+    }
+
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    Text(
+        text = text,
+        style = quranTextStyle(state.fontSizeSp),
+        textAlign = TextAlign.Justify,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(spans, ayahs) {
+                detectTapGestures(
+                    onTap = { position ->
+                        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
+                        val hit = spans.firstOrNull { offset in it.start..it.end } ?: return@detectTapGestures
+                        onAyahTap(hit.surah, hit.ayah)
+                    },
+                    onLongPress = { position ->
+                        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
+                        val hit = spans.firstOrNull { offset in it.start..it.end } ?: return@detectTapGestures
+                        onOpenTafsir(hit.surah, hit.ayah)
+                    },
+                )
+            },
+        onTextLayout = { layout = it },
+    )
+    Text(
+        text = "اضغط آية للتشغيل، واضغط مطوّلاً لفتح تفسيرها.",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+}
+
+/** صفحة في وضع التسميع: كلمات مخفية ككتل تحفظ عرض الكلمة، والنقر يكشفها. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SelfTestPage(
+    state: ReaderUiState,
+    ayahs: List<Ayah>,
+    onRevealWord: (Int, Int, Int) -> Unit,
+    onRevealWholeAyah: (Int, Int, Int) -> Unit,
+    onHideAyah: (Int, Int) -> Unit,
+    onMarkAyah: (Int, Int, SelfTestMark) -> Unit,
+    onOpenTafsir: (Int, Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ayahs.forEach { ayah ->
+            val key = "${ayah.surah}:${ayah.ayah}"
+            val words = ayah.text.split(' ').filter { it.isNotBlank() }
+            val revealed = state.revealedWords[key].orEmpty()
+            val mark = state.marks[key]
+            Column {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    words.forEachIndexed { index, word ->
+                        val hidden = ReaderViewModel.isHiddenIndex(state.alternateWords, index) &&
+                            index !in revealed
+                        if (hidden) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .pointerInput(ayah.surah, ayah.ayah, index) {
+                                        detectTapGestures {
+                                            onRevealWord(ayah.surah, ayah.ayah, index)
+                                        }
+                                    }
+                                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = word,
+                                    style = quranTextStyle(state.fontSizeSp),
+                                    color = Color.Transparent,
+                                )
+                            }
+                        } else {
+                            Text(text = word, style = quranTextStyle(state.fontSizeSp))
+                        }
+                    }
+                    Text(
+                        text = "\u06DD" + ArabicDigits.toArabic(ayah.ayah),
+                        style = quranTextStyle(state.fontSizeSp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.pointerInput(ayah.surah, ayah.ayah) {
+                            detectTapGestures(
+                                onLongPress = { onOpenTafsir(ayah.surah, ayah.ayah) },
+                            )
+                        },
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    if (mark == null) {
+                        TextButton(
+                            onClick = {
+                                onRevealWholeAyah(ayah.surah, ayah.ayah, words.size)
+                            },
+                        ) { Text("كشف الآية") }
+                        if (revealed.isNotEmpty()) {
+                            TextButton(onClick = { onHideAyah(ayah.surah, ayah.ayah) }) {
+                                Text("إعادة الحجب")
+                            }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = { onMarkAyah(ayah.surah, ayah.ayah, SelfTestMark.CORRECT) }) {
+                            Text("صحيح")
+                        }
+                        OutlinedButton(onClick = { onMarkAyah(ayah.surah, ayah.ayah, SelfTestMark.WRONG) }) {
+                            Text("خطأ")
+                        }
+                    } else {
+                        Text(
+                            text = if (mark == SelfTestMark.CORRECT) "صحيح ✓" else "خطأ ✗",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (mark == SelfTestMark.CORRECT) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelfTestBar(
+    state: ReaderUiState,
+    onHint: () -> Unit,
+    onFinish: () -> Unit,
+    onToggleCoverage: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 3.dp,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onFinish) { Text("إنهاء") }
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(onClick = onHint) {
+                    Icon(
+                        imageVector = Icons.Filled.Lightbulb,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("تلميح")
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "الآية ${ArabicDigits.toArabic(state.player.currentAyah)} · " +
+                            "سجّلت ${ArabicDigits.toArabic(state.markedCount)}",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Text(
+                        text = "صحيح ${ArabicDigits.toArabic(state.correctCount)} · " +
+                            "خطأ ${ArabicDigits.toArabic(state.wrongCount)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (state.selfTestMessage != null) {
+                Text(
+                    text = state.selfTestMessage,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            TextButton(onClick = onToggleCoverage) {
+                Text(
+                    text = if (state.alternateWords) {
+                        "الإخفاء: كلمة ظاهرة وكلمة مخفية — إخفاء الكل"
+                    } else {
+                        "الإخفاء: كل الكلمات — كلمة من كل كلمتين"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 internal fun TafsirSheet(state: TafsirUiState) {
@@ -556,8 +645,8 @@ internal fun TafsirSheet(state: TafsirUiState) {
 
 @Composable
 private fun ReciterDialog(
-    selected: Reciter,
-    onSelect: (Reciter) -> Unit,
+    selected: com.mostafaelamary.qurantajweed.data.remote.Reciter,
+    onSelect: (com.mostafaelamary.qurantajweed.data.remote.Reciter) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -565,7 +654,7 @@ private fun ReciterDialog(
         title = { Text("اختر القارئ") },
         text = {
             Column {
-                ReciterCatalog.ALL.forEach { reciter ->
+                com.mostafaelamary.qurantajweed.data.remote.ReciterCatalog.ALL.forEach { reciter ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,

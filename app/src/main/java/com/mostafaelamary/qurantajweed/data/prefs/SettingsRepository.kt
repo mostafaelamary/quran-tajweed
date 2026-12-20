@@ -26,6 +26,11 @@ data class UserSettings(
     val playbackSpeed: Float = 1.0f,
     /** في وضع التسميع: إخفاء كلمة من كل كلمتين بدل إخفاء كل الكلمات. */
     val selfTestAlternateWords: Boolean = false,
+    /** آخر موضع قراءة، لبطاقة «آخر موضع قراءة» في الرئيسية. */
+    val lastSurah: Int = 1,
+    val lastAyah: Int = 1,
+    /** هدف الورد اليومي بالآيات حين لا توجد خطة حفظ. */
+    val dailyGoalVerses: Int = 12,
 ) {
     companion object {
         const val MIN_FONT_SIZE = 18
@@ -47,6 +52,9 @@ class SettingsRepository @Inject constructor(
     private val repeatKey = intPreferencesKey("repeat_per_ayah")
     private val speedKey = floatPreferencesKey("playback_speed")
     private val selfTestAlternateKey = booleanPreferencesKey("self_test_alternate_words")
+    private val lastSurahKey = intPreferencesKey("last_surah")
+    private val lastAyahKey = intPreferencesKey("last_ayah")
+    private val dailyGoalKey = intPreferencesKey("daily_goal_verses")
 
     val settings: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
         UserSettings(
@@ -58,6 +66,9 @@ class SettingsRepository @Inject constructor(
             repeatPerAyah = (prefs[repeatKey] ?: 1).coerceIn(1, 10),
             playbackSpeed = (prefs[speedKey] ?: 1.0f).coerceIn(0.5f, 2.0f),
             selfTestAlternateWords = prefs[selfTestAlternateKey] ?: false,
+            lastSurah = (prefs[lastSurahKey] ?: 1).coerceIn(1, 114),
+            lastAyah = (prefs[lastAyahKey] ?: 1).coerceAtLeast(1),
+            dailyGoalVerses = (prefs[dailyGoalKey] ?: 12).coerceIn(1, 100),
         )
     }
 
@@ -84,5 +95,17 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSelfTestAlternateWords(alternate: Boolean) {
         context.settingsDataStore.edit { it[selfTestAlternateKey] = alternate }
+    }
+
+    /** يحفظ آخر موضع قراءة لعرضه في الرئيسية وللمتابعة من حيث توقف. */
+    suspend fun setLastPosition(surah: Int, ayah: Int) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[lastSurahKey] = surah.coerceIn(1, 114)
+            prefs[lastAyahKey] = ayah.coerceAtLeast(1)
+        }
+    }
+
+    suspend fun setDailyGoalVerses(verses: Int) {
+        context.settingsDataStore.edit { it[dailyGoalKey] = verses.coerceIn(1, 100) }
     }
 }
