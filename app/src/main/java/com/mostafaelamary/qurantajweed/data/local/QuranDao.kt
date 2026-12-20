@@ -25,6 +25,9 @@ abstract class QuranDao {
     @Query("SELECT * FROM ayahs WHERE surah = :surah AND ayah = :ayah LIMIT 1")
     abstract suspend fun ayah(surah: Int, ayah: Int): AyahEntity?
 
+    @Query("SELECT * FROM surahs ORDER BY `index`")
+    abstract suspend fun surahsOnce(): List<SurahEntity>
+
     @Query("SELECT * FROM surahs WHERE `index` = :index LIMIT 1")
     abstract suspend fun surah(index: Int): SurahEntity?
 
