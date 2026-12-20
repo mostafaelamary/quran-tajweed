@@ -255,7 +255,8 @@ fun AboutContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = TELEGRAM_HANDLE,
+                    // عزل اتجاهي حتى يظهر المعرّف "@SaSa_C7" كما هو داخل نص عربي
+                    text = "\u2066$TELEGRAM_HANDLE\u2069",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
