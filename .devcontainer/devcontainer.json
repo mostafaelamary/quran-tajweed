@@ -8,7 +8,8 @@
   "postCreateCommand": "bash .devcontainer/setup-android.sh",
   "containerEnv": {
     "ANDROID_SDK_ROOT": "/usr/local/android-sdk",
-    "ANDROID_HOME": "/usr/local/android-sdk"
+    "ANDROID_HOME": "/usr/local/android-sdk",
+    "JAVA_HOME": "/usr/lib/jvm/java-17-openjdk-amd64"
   },
   "customizations": {
     "vscode": {

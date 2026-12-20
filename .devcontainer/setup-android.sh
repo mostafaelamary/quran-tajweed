@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# يثبّت JDK 17 (إن لم يكن موجوداً) و Android SDK داخل الـ Codespace
+# يثبّت JDK 17 و Android SDK داخل الـ Codespace
 # حتى يعمل ./gradlew assembleDebug مباشرة بعد إنشاء الـ Codespace.
 set -euo pipefail
 
 SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/android-sdk}"
 CMDLINE_TOOLS_VERSION="11076708"
+JDK_HOME="/usr/lib/jvm/java-17-openjdk-amd64"
 
-if ! command -v java >/dev/null 2>&1; then
+if [ ! -x "$JDK_HOME/bin/java" ]; then
   echo "==> installing JDK 17"
   sudo apt-get update -qq
-  sudo apt-get install -y -qq openjdk-17-jdk-headless unzip
+  sudo apt-get install -y -qq openjdk-17-jdk-headless unzip curl
 fi
-
-if [ -z "${JAVA_HOME:-}" ]; then
-  JAVA_BIN="$(readlink -f "$(command -v java)")"
-  export JAVA_HOME="$(dirname "$(dirname "$JAVA_BIN")")"
-fi
+export JAVA_HOME="$JDK_HOME"
+export PATH="$JAVA_HOME/bin:$PATH"
+java -version
 
 if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
   echo "==> downloading Android command line tools"
