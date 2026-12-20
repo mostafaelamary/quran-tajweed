@@ -233,10 +233,11 @@ fun QuranNavHost(
 private data class TopLevelDestination(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
-private fun QuranBottomBar(
+internal fun QuranBottomBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
     onSelfTest: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val right = listOf(
         TopLevelDestination(Routes.HOME, "الرئيسية", Icons.Filled.Home),
@@ -246,7 +247,7 @@ private fun QuranBottomBar(
         TopLevelDestination(Routes.STATS, "التقدم", Icons.Filled.BarChart),
         TopLevelDestination(Routes.SETTINGS, "الإعدادات", Icons.Filled.Settings),
     )
-    Box {
+    Box(modifier = modifier) {
         NavigationBar {
             right.forEach { BottomBarItem(it, currentRoute, onNavigate) }
             Spacer(Modifier.weight(1f))
