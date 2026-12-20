@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.mostafaelamary.qurantajweed.data.local.QuranIndexer
+import com.mostafaelamary.qurantajweed.data.local.QuranMetadataParser
 import com.mostafaelamary.qurantajweed.data.local.TanzilTextParser
 import com.mostafaelamary.qurantajweed.data.prefs.ThemeMode
 import com.mostafaelamary.qurantajweed.data.remote.ReciterCatalog
@@ -48,28 +50,60 @@ class ScreenshotTest {
 
     private data class TanzilVerseRow(val surah: Int, val ayah: Int, val text: String)
 
+    private val metadata by lazy {
+        QuranMetadataParser.parse(File("src/main/assets/quran/quran-metadata.xml").readText(Charsets.UTF_8))
+    }
+
+    private val surahStarts by lazy { metadata.suras.associate { it.index to it.start } }
+    private val juzStarts by lazy {
+        metadata.juzs.map { QuranIndexer.globalIndex(it.surah, it.ayah, surahStarts) }
+    }
+    private val pageStarts by lazy {
+        metadata.pages.map { QuranIndexer.globalIndex(it.surah, it.ayah, surahStarts) }
+    }
+
     private fun verses(surah: Int, from: Int, to: Int): List<Ayah> =
         asset.filter { it.surah == surah && it.ayah in from..to }
-            .map { Ayah(it.surah, it.ayah, it.text, juz = 1, page = 1, globalIndex = 0) }
+            .map { verse ->
+                val global = QuranIndexer.globalIndex(verse.surah, verse.ayah, surahStarts)
+                Ayah(
+                    surah = verse.surah,
+                    ayah = verse.ayah,
+                    text = verse.text,
+                    juz = QuranIndexer.boundaryFor(global, juzStarts),
+                    page = QuranIndexer.boundaryFor(global, pageStarts),
+                    globalIndex = global,
+                )
+            }
 
-    private val surahs = listOf(
-        Surah(1, "الفاتحة", "Al-Faatiha", 7, RevelationType.MECCAN, 5),
-        Surah(2, "البقرة", "Al-Baqara", 286, RevelationType.MEDINAN, 87),
-        Surah(3, "آل عمران", "Aal-i-Imraan", 200, RevelationType.MEDINAN, 89),
-        Surah(4, "النساء", "An-Nisaa", 176, RevelationType.MEDINAN, 92),
-        Surah(5, "المائدة", "Al-Maaida", 120, RevelationType.MEDINAN, 112),
-        Surah(6, "الأنعام", "Al-An'aam", 165, RevelationType.MECCAN, 55),
-        Surah(7, "الأعراف", "Al-A'raaf", 206, RevelationType.MECCAN, 39),
-        Surah(8, "الأنفال", "Al-Anfaal", 75, RevelationType.MEDINAN, 88),
-        Surah(9, "التوبة", "At-Tawba", 129, RevelationType.MEDINAN, 113),
-        Surah(10, "يونس", "Yunus", 109, RevelationType.MECCAN, 51),
-    )
+    private val surahs: List<Surah> by lazy {
+        metadata.suras.map { sura ->
+            Surah(
+                index = sura.index,
+                name = sura.name,
+                englishName = sura.englishName,
+                ayahCount = sura.ayahCount,
+                revelationType = if (sura.revelationType.equals("Medinan", ignoreCase = true)) {
+                    RevelationType.MEDINAN
+                } else {
+                    RevelationType.MECCAN
+                },
+                revelationOrder = sura.revelationOrder,
+            )
+        }
+    }
 
-    private val juzs = listOf(
-        JuzInfo(1, 1, 1, "الفاتحة"),
-        JuzInfo(2, 2, 142, "البقرة"),
-        JuzInfo(3, 2, 253, "البقرة"),
-    )
+    private val juzs: List<JuzInfo> by lazy {
+        val names = surahs.associate { it.index to it.name }
+        metadata.juzs.map { juz ->
+            JuzInfo(
+                index = juz.index,
+                startSurah = juz.surah,
+                startAyah = juz.ayah,
+                surahName = names[juz.surah] ?: "",
+            )
+        }
+    }
 
     @Test
     fun surahListScreen() {
