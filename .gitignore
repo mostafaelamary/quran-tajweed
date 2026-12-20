@@ -10,3 +10,7 @@
 local.properties
 app/build/
 app/schemas/
+# مفاتيح التوقيع لا تُحفظ في المستودع أبداً
+*.jks
+*.keystore
+keystore.properties

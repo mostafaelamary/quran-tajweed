@@ -15,9 +15,30 @@ android {
         applicationId = "com.mostafaelamary.qurantajweed"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0-phase2"
+        versionCode = 3
+        versionName = "1.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        // يُقرأ من متغيرات البيئة أو من gradle.properties، ولا يُحفظ المفتاح أو كلماته في المستودع.
+        val keystorePath = System.getenv("QURAN_KEYSTORE_PATH")
+            ?: (project.findProperty("quran.keystorePath") as String?)
+        val storePassword = System.getenv("QURAN_KEYSTORE_PASSWORD")
+            ?: (project.findProperty("quran.keystorePassword") as String?)
+        val keyAliasValue = System.getenv("QURAN_KEY_ALIAS")
+            ?: (project.findProperty("quran.keyAlias") as String?) ?: "quran"
+        val keyPasswordValue = System.getenv("QURAN_KEY_PASSWORD")
+            ?: (project.findProperty("quran.keyPassword") as String?) ?: storePassword
+
+        if (keystorePath != null && storePassword != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = storePassword
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
     }
 
     buildTypes {
@@ -27,6 +48,7 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
