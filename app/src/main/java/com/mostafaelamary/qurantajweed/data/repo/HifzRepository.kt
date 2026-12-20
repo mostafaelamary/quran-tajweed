@@ -10,6 +10,7 @@ import com.mostafaelamary.qurantajweed.domain.plan.DailyAssignment
 import com.mostafaelamary.qurantajweed.domain.plan.DailyPlanBuilder
 import com.mostafaelamary.qurantajweed.domain.plan.QuranCursor
 import com.mostafaelamary.qurantajweed.domain.srs.ReviewGrade
+import com.mostafaelamary.qurantajweed.domain.srs.SelfTestMark
 import com.mostafaelamary.qurantajweed.domain.srs.Sm2Scheduler
 import com.mostafaelamary.qurantajweed.domain.srs.SrsCard
 import com.mostafaelamary.qurantajweed.domain.stats.StatsCalculator
@@ -219,6 +220,64 @@ class HifzRepository @Inject constructor(
                 surah = surah,
                 ayah = ayah,
                 grade = grade.name,
+                reviewedAtEpochDay = today,
+                reviewedAtMillis = System.currentTimeMillis(),
+                previousInterval = before.intervalDays,
+                newInterval = after.intervalDays,
+            )
+        )
+        return after
+    }
+
+    /**
+     * تسميع ذاتي من شاشة القراءة: يضمن وجود بطاقة للآية ثم يطبّق تقييمها.
+     * صحيح = GOOD، خطأ = AGAIN، فيتحرك جدول المراجعة فعلاً.
+     */
+    suspend fun markSelfTest(surah: Int, ayah: Int, mark: SelfTestMark): SrsCard {
+        val today = today()
+        var entity = hifzDao.card(surah, ayah)
+        if (entity == null) {
+            hifzDao.insertCard(
+                ReviewCardEntity(
+                    surah = surah,
+                    ayah = ayah,
+                    easeFactor = Sm2Scheduler.DEFAULT_EASE,
+                    intervalDays = 0,
+                    repetitions = 0,
+                    lapses = 0,
+                    dueEpochDay = today,
+                    lastReviewedEpochDay = null,
+                    createdAt = System.currentTimeMillis(),
+                )
+            )
+            entity = hifzDao.card(surah, ayah)
+        }
+        if (entity == null) return Sm2Scheduler.newCard(today)
+
+        val before = SrsCard(
+            easeFactor = entity.easeFactor,
+            intervalDays = entity.intervalDays,
+            repetitions = entity.repetitions,
+            lapses = entity.lapses,
+            dueEpochDay = entity.dueEpochDay,
+        )
+        val after = Sm2Scheduler.review(before, mark.grade, today)
+        hifzDao.updateCard(
+            entity.copy(
+                easeFactor = after.easeFactor,
+                intervalDays = after.intervalDays,
+                repetitions = after.repetitions,
+                lapses = after.lapses,
+                dueEpochDay = after.dueEpochDay,
+                lastReviewedEpochDay = today,
+            )
+        )
+        hifzDao.insertLog(
+            ReviewLogEntity(
+                cardId = entity.id,
+                surah = surah,
+                ayah = ayah,
+                grade = mark.grade.name,
                 reviewedAtEpochDay = today,
                 reviewedAtMillis = System.currentTimeMillis(),
                 previousInterval = before.intervalDays,

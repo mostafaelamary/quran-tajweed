@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -23,6 +24,8 @@ data class UserSettings(
     val reciterId: String = ReciterCatalog.DEFAULT.id,
     val repeatPerAyah: Int = 1,
     val playbackSpeed: Float = 1.0f,
+    /** في وضع التسميع: إخفاء كلمة من كل كلمتين بدل إخفاء كل الكلمات. */
+    val selfTestAlternateWords: Boolean = false,
 ) {
     companion object {
         const val MIN_FONT_SIZE = 18
@@ -43,6 +46,7 @@ class SettingsRepository @Inject constructor(
     private val reciterKey = stringPreferencesKey("reciter_id")
     private val repeatKey = intPreferencesKey("repeat_per_ayah")
     private val speedKey = floatPreferencesKey("playback_speed")
+    private val selfTestAlternateKey = booleanPreferencesKey("self_test_alternate_words")
 
     val settings: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
         UserSettings(
@@ -53,6 +57,7 @@ class SettingsRepository @Inject constructor(
             reciterId = prefs[reciterKey] ?: ReciterCatalog.DEFAULT.id,
             repeatPerAyah = (prefs[repeatKey] ?: 1).coerceIn(1, 10),
             playbackSpeed = (prefs[speedKey] ?: 1.0f).coerceIn(0.5f, 2.0f),
+            selfTestAlternateWords = prefs[selfTestAlternateKey] ?: false,
         )
     }
 
@@ -75,5 +80,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setPlaybackSpeed(speed: Float) {
         context.settingsDataStore.edit { it[speedKey] = speed.coerceIn(0.5f, 2.0f) }
+    }
+
+    suspend fun setSelfTestAlternateWords(alternate: Boolean) {
+        context.settingsDataStore.edit { it[selfTestAlternateKey] = alternate }
     }
 }
