@@ -240,7 +240,7 @@ private fun LastPositionCard(state: LastPositionUi, onContinue: () -> Unit) {
                 text = highlightWord(state.text, state.wordIndex),
                 style = quranTextStyle(22),
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Justify,
+                textAlign = TextAlign.Start,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -281,7 +281,6 @@ internal fun highlightWord(text: String, index: Int?): AnnotatedString {
                 pushStyle(
                     SpanStyle(
                         background = androidx.compose.ui.graphics.Color(0x33FFC107),
-                        fontWeight = FontWeight.Bold,
                     )
                 )
                 append(word)

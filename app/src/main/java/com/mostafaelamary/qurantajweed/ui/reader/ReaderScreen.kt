@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
@@ -372,7 +373,17 @@ private fun SurahHeader(name: String) {
     }
 }
 
-/** نص الصفحة كاملاً كفقرة واحدة، وأرقام الآيات دوائر داخل النص. */
+/** نص الصفحة كفقرة واحدة متصلة، وأرقام الآيات دوائر داخل النص، بترتيب الآيات. */
+internal fun mushafPageString(ayahs: List<Ayah>): String = buildString {
+    ayahs.forEachIndexed { index, ayah ->
+        if (index > 0) append(' ')
+        append(ayah.text)
+        append(' ')
+        append('\u06DD')
+        append(ArabicDigits.toArabic(ayah.ayah))
+    }
+}
+
 @Composable
 private fun MushafText(
     state: ReaderUiState,
@@ -381,40 +392,45 @@ private fun MushafText(
     onOpenTafsir: (Int, Int) -> Unit,
 ) {
     val spans = remember(ayahs) { mutableListOf<AyahSpan>() }
-    val highlightColor = MaterialTheme.colorScheme.primaryContainer
-    val text: AnnotatedString = remember(ayahs, state.currentAyah, highlightColor) {
+    val pageText = remember(ayahs) { mushafPageString(ayahs) }
+    val highlightColor = MaterialTheme.colorScheme.primary
+    val firstSurah = ayahs.firstOrNull()?.surah ?: 0
+
+    val currentRange = remember(ayahs, state.currentAyah) {
         spans.clear()
-        buildAnnotatedString {
-            ayahs.forEachIndexed { index, ayah ->
-                if (index > 0) append(' ')
-                val start = length
-                pushStyle(
-                    SpanStyle(
-                        background = if (state.currentAyah == ayah.ayah) {
-                            highlightColor
-                        } else {
-                            Color.Transparent
-                        },
-                    )
-                )
-                append(ayah.text)
-                pop()
-                append(" ")
-                append('\u06DD')
-                append(ArabicDigits.toArabic(ayah.ayah))
-                spans.add(AyahSpan(ayah.surah, ayah.ayah, start, length))
+        var cursor = 0
+        var range: IntRange? = null
+        ayahs.forEachIndexed { index, ayah ->
+            if (index > 0) cursor += 1
+            val start = cursor
+            cursor += ayah.text.length
+            if (ayah.ayah == state.currentAyah && ayah.surah == firstSurah) {
+                range = start until cursor
             }
+            cursor += 1
+            cursor += 2 + ArabicDigits.toArabic(ayah.ayah).length
+            spans.add(AyahSpan(ayah.surah, ayah.ayah, start, cursor))
         }
+        range
     }
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     Text(
-        text = text,
+        text = pageText,
         style = quranTextStyle(state.fontSizeSp),
         textAlign = TextAlign.Justify,
         modifier = Modifier
             .fillMaxWidth()
+            .drawBehind {
+                val result = layout ?: return@drawBehind
+                val range = currentRange ?: return@drawBehind
+                if (range.first < 0 || range.last + 1 > result.layoutInput.text.length) return@drawBehind
+                drawPath(
+                    path = result.getPathForRange(range.first, range.last + 1),
+                    color = highlightColor.copy(alpha = 0.16f),
+                )
+            }
             .pointerInput(spans, ayahs) {
                 detectTapGestures(
                     onTap = { position ->
