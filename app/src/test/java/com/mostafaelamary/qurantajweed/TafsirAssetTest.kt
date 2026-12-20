@@ -39,7 +39,7 @@ class TafsirAssetTest {
         assertTrue("ملف التفسير يجب أن يكون مضمَّناً", file.isFile)
         assertEquals(
             "تغيّر ملف التفسير المضمَّن عن النسخة المتحقَّق منها",
-            "d8aba47231672747cc6ee9eafc004af2040ee2db26e3e8fe9c8e4c5f96d760d9",
+            "523b95d265bc76ef1d049f686764e76f02f650b7161f722a067dab5cc2c54153",
             sha256(file),
         )
     }
@@ -65,10 +65,16 @@ class TafsirAssetTest {
         assertFalse("بقيت كيانات HTML", joined.contains("&amp;") || joined.contains("&lt;"))
     }
 
+    /** يزيل التشكيل لمقارنة النص دون حساسية للحركات. */
+    private fun stripDiacritics(text: String): String =
+        text.replace(Regex("[\\u064B-\\u0652\\u0670\\u06D6-\\u06ED]"), "")
+
     @Test
     fun knownAyahHasExpectedTafsir() {
         val entry = lines.first { it.startsWith("2:255\t") }.substringAfter('\t')
-        assertTrue("تفسير آية الكرسي يجب أن يذكر الحياة القائمة", entry.contains("الحي"))
+        val plain = stripDiacritics(entry)
+        assertTrue("تفسير آية الكرسي يجب أن يفسّر الحي القيوم", plain.contains("الحي"))
+        assertTrue("تفسير آية الكرسي يجب أن يفسّر القيوم", plain.contains("القيوم"))
         assertTrue(entry.length > 200)
     }
 

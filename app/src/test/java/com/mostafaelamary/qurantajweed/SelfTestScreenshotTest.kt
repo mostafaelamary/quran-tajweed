@@ -55,9 +55,13 @@ class SelfTestScreenshotTest {
         ).toList()
     }
 
-    private val surahStarts by lazy { metadata.suras.map { it.startAyah } }
-    private val juzStarts by lazy { metadata.juzs.map { it.startAyah } }
-    private val pageStarts by lazy { metadata.pages.map { it.startAyah } }
+    private val surahStarts by lazy { metadata.suras.associate { it.index to it.start } }
+    private val juzStarts by lazy {
+        metadata.juzs.map { QuranIndexer.globalIndex(it.surah, it.ayah, surahStarts) }
+    }
+    private val pageStarts by lazy {
+        metadata.pages.map { QuranIndexer.globalIndex(it.surah, it.ayah, surahStarts) }
+    }
 
     private val surahs: List<Surah> by lazy {
         metadata.suras.map { sura ->
