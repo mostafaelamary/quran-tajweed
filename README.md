@@ -149,11 +149,11 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ```
 $ ./gradlew clean testDebugUnitTest assembleDebug
-BUILD SUCCESSFUL in 1m 46s
-53 actionable tasks: 53 executed
+BUILD SUCCESSFUL in 1m 10s
+53 actionable tasks: 38 executed, 15 from cache
 
 $ ls -l app/build/outputs/apk/debug/app-debug.apk
--rw-r--r-- 1 codespace codespace 24046423 app-debug.apk
+-rw-rw-rw- 1 codespace codespace 21434135 app-debug.apk
 
 package: name='com.mostafaelamary/qurantajweed' versionName='1.1.0-phase2'
 minSdkVersion:'26' targetSdkVersion:'35' compileSdkVersion='35'
