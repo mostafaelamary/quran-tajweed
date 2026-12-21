@@ -25,6 +25,10 @@ interface HifzDao {
     @Query("SELECT * FROM review_cards WHERE dueEpochDay <= :day ORDER BY dueEpochDay, surah, ayah")
     suspend fun dueCards(day: Long): List<ReviewCardEntity>
 
+    /** بطاقات غير مستحقة بعد، الأقرب استحقاقاً أولاً: مرشحو المراجعة الإضافية. */
+    @Query("SELECT * FROM review_cards WHERE dueEpochDay > :day ORDER BY dueEpochDay, surah, ayah LIMIT :limit")
+    suspend fun upcomingCards(day: Long, limit: Int): List<ReviewCardEntity>
+
     @Query("SELECT COUNT(*) FROM review_cards WHERE dueEpochDay <= :day")
     fun dueCount(day: Long): Flow<Int>
 

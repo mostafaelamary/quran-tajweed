@@ -22,12 +22,14 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mostafaelamary.qurantajweed.core.ArabicDigits
+import com.mostafaelamary.qurantajweed.domain.session.SessionBuilder
 import com.mostafaelamary.qurantajweed.ui.reader.QuranTextBlock
 import com.mostafaelamary.qurantajweed.ui.theme.quranTextStyle
 
@@ -66,6 +69,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenMushaf: () -> Unit,
     onOpenPlan: () -> Unit,
+    onOpenSession: (Int) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +83,7 @@ fun HomeScreen(
         onOpenSettings = onOpenSettings,
         onOpenMushaf = onOpenMushaf,
         onOpenPlan = onOpenPlan,
+        onOpenSession = onOpenSession,
     )
 }
 
@@ -93,6 +98,7 @@ fun HomeContent(
     onOpenSettings: () -> Unit,
     onOpenMushaf: () -> Unit,
     onOpenPlan: () -> Unit = {},
+    onOpenSession: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -152,6 +158,8 @@ fun HomeContent(
                 modifier = Modifier.weight(1f),
             )
         }
+
+        TimeBudgetCard(onPickMinutes = onOpenSession)
 
         DailyWirdCard(state = state, onStartSelfTest = onSelfTest)
 
@@ -419,6 +427,66 @@ private fun DailyWirdCard(state: HomeUiState, onStartSelfTest: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 Text("ابدأ التسميع")
+            }
+        }
+    }
+}
+
+/**
+ * مدخل «عندي ١٠ دقايق»: المستخدم يختار الوقت المتاح فتُبنى جلسة على قدره
+ * من المستحق ثم الجديد ثم الإضافي.
+ */
+@Composable
+private fun TimeBudgetCard(onPickMinutes: (Int) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "عندي ١٠ دقايق",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "جلسة على قدر وقتك: مراجعة مستحقة، ثم حفظ جديد، ثم مراجعة إضافية",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SessionBuilder.SUPPORTED_MINUTES.forEach { minutes ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onPickMinutes(minutes) },
+                        label = {
+                            Text(
+                                "${ArabicDigits.toArabic(minutes)} " +
+                                    if (minutes <= 10) "دقايق" else "دقيقة"
+                            )
+                        },
+                    )
+                }
             }
         }
     }

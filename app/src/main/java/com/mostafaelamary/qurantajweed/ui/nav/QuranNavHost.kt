@@ -51,6 +51,7 @@ import com.mostafaelamary.qurantajweed.ui.home.HomeScreen
 import com.mostafaelamary.qurantajweed.ui.reader.ReaderScreen
 import com.mostafaelamary.qurantajweed.ui.review.ReviewScreen
 import com.mostafaelamary.qurantajweed.ui.search.SearchScreen
+import com.mostafaelamary.qurantajweed.ui.session.SessionScreen
 import com.mostafaelamary.qurantajweed.ui.settings.SettingsScreen
 import com.mostafaelamary.qurantajweed.ui.stats.StatisticsScreen
 import com.mostafaelamary.qurantajweed.ui.surah.SurahListScreen
@@ -68,6 +69,7 @@ object Routes {
     const val HIFZ = "hifz"
     const val STATS = "stats"
     const val REVIEW = "review"
+    const val SESSION = "session?minutes={minutes}"
     const val READER = "reader/{surah}?ayah={ayah}&test={test}"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
@@ -75,6 +77,8 @@ object Routes {
 
     fun reader(surah: Int, ayah: Int = 0, test: Boolean = false): String =
         "reader/$surah?ayah=$ayah&test=$test"
+
+    fun session(minutes: Int = 10): String = "session?minutes=$minutes"
 
     val topLevel = setOf(HOME, SURAHS, STATS, SETTINGS)
 }
@@ -175,6 +179,7 @@ fun QuranNavHost(
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenMushaf = { navController.navigate(Routes.SURAHS) },
                     onOpenPlan = { navController.navigate(Routes.HIFZ) },
+                    onOpenSession = { minutes -> navController.navigate(Routes.session(minutes)) },
                 )
             }
             composable(Routes.SURAHS) {
@@ -192,6 +197,20 @@ fun QuranNavHost(
             }
             composable(Routes.REVIEW) {
                 ReviewScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = Routes.SESSION,
+                arguments = listOf(
+                    navArgument("minutes") {
+                        type = NavType.IntType
+                        defaultValue = 10
+                    },
+                ),
+            ) { entry ->
+                SessionScreen(
+                    minutes = entry.arguments?.getInt("minutes") ?: 10,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(
                 route = Routes.READER,

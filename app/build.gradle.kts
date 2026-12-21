@@ -15,8 +15,8 @@ android {
         applicationId = "com.mostafaelamary.qurantajweed"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.0.1"
+        versionCode = 8
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -70,6 +70,9 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // سقف ذاكرة لعامل الاختبار: يكفي Robolectric برسومياته، ويترك مجالاً لبقية البناء
+            // على أجهزة صغيرة الذاكرة.
+            all { it.maxHeapSize = "700m" }
         }
     }
 
