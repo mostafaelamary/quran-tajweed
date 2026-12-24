@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- تذكير الورد اليومي (أندرويد ١٣+ يطلب الإذن من المستخدم داخل التطبيق) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- منبّهات مواقيت الصلاة بدقة، وإعادة جدولتها بعد إعادة تشغيل الجهاز -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".QuranTajweedApp"
@@ -41,6 +45,19 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- إشعار وقت الصلاة، وإعادة الجدولة بعد إعادة التشغيل -->
+        <receiver
+            android:name=".notifications.PrayerAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notifications.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

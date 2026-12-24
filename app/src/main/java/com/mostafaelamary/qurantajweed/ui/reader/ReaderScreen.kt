@@ -181,21 +181,6 @@ fun ReaderContent(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onToggleSelfTest) {
-                        Icon(
-                            imageVector = if (state.selfTest) {
-                                Icons.Filled.VisibilityOff
-                            } else {
-                                Icons.Filled.Visibility
-                            },
-                            contentDescription = if (state.selfTest) "إيقاف التسميع" else "تسميع",
-                            tint = if (state.selfTest) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
                     IconButton(onClick = onDecreaseFont) {
                         Icon(Icons.Filled.Remove, contentDescription = "تصغير الخط")
                     }
